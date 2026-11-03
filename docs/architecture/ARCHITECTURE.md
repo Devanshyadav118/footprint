@@ -32,14 +32,18 @@ flowchart LR
      - `Inspected Post`: Successfully retrieved comments from post.
      - `Verified Match`: Exact author match confirmed against target username.
      - `Unavailable / Failed`: Post deleted, private, rate-limited, or blocked.
-3. **Respect for Platform Boundaries**:
+3. **No LLM in Discovery/Search Operations**:
+   - Footprint does **NOT** require or use an LLM for discovery providers.
+   - All search providers operate through ordinary HTTP APIs returning structured JSON.
+   - No generative hallucination, no LLM cost, and no prompt dependencies.
+4. **Respect for Platform Boundaries**:
    - Only operates on publicly accessible data.
    - Does not bypass private account restrictions, 2FA, or platform safeguards.
    - Employs polite request pacing, jitter, and caching to avoid account blocks.
-4. **Resource-Conscious Design**:
+5. **Resource-Conscious Design**:
    - Optimized for resource-constrained environments (e.g., Linux Mint on 4 GB RAM).
-   - Avoids monolithic local AI models or heavyweight background workers when lightweight deterministic heuristics suffice.
-5. **Session & Credential Safety**:
+   - Lightweight, deterministic processing without heavy background AI containers.
+6. **Session & Credential Safety**:
    - Credentials and session dumps are never committed to version control.
    - Session reuse avoids repeated interactive logins.
 
@@ -52,15 +56,23 @@ footprint/
 ├── src/
 │   ├── core/               # Shared models, exceptions, configuration, and logging
 │   ├── discovery/          # Candidate post discovery providers & deduplication manager
-│   │   ├── base.py         # BaseDiscoveryProvider interface
-│   │   ├── models.py       # CandidatePost, Investigation, ContentType, Status Enums
+│   │   ├── base.py         # BaseDiscoveryProvider interface & exceptions
+│   │   ├── models.py       # CandidatePost, Investigation, ProviderMetrics, Enums
 │   │   ├── normalizer.py   # Username & URL normalizers, shortcode extractors
 │   │   ├── manager.py      # DiscoveryManager multi-provider orchestrator
 │   │   ├── storage.py      # SQLite persistence (data/discovery.sqlite3)
-│   │   └── providers/      # DirectInputProvider, SearchEngineDiscoveryProvider, MockProvider
+│   │   └── providers/      # Modular discovery providers
+│   │       ├── direct_input.py         # Direct manual URL/shortcode ingestion (No API key needed)
+│   │       ├── brave_search.py         # Official Brave Search API (Recommended modern provider)
+│   │       ├── serper.py               # Serper Google Search API
+│   │       ├── exa_search.py           # Exa keyword retrieval API (No LLM)
+│   │       ├── google_custom_search.py # Legacy Google API (Deprecated, sunsets Jan 2027)
+│   │       ├── retired_bing.py         # Bing API stub (Retired Aug 11, 2025)
+│   │       ├── mock_provider.py        # Deterministic offline mock provider
+│   │       └── search_engine.py        # Backwards-compatible facade
 │   ├── platforms/          # Platform adapters
 │   │   └── instagram/      # Instagram-specific implementations (Instagrapi, HikerAPI)
-│   ├── comment_engine/     # Resilient comment extraction and pagination
+│   ├── comment_engine/     # Resilient comment extraction and pagination (Phase 3)
 │   ├── matching/           # Exact username matching, normalization, and confidence scoring
 │   ├── storage/            # SQLite request cache, history, and dossier management
 │   ├── api/                # FastAPI backend endpoints and schemas
@@ -68,7 +80,7 @@ footprint/
 │   └── web/                # Web application serving and legacy service bridge
 ├── frontend/               # Investigation dashboard static assets (HTML/CSS/JS)
 ├── scripts/                # Standalone utilities (session login, inspection helpers)
-├── tests/                  # Test suites (unit, integration, fixtures)
+├── tests/                  # Test suites (unit, integration, fixtures — 202 tests passing)
 ├── research/               # Technical notes, sources, and feasibility studies
 ├── docs/                   # Architecture, ADRs, roadmap, setup, security, development
 └── data/                   # Staging, processed, and exports (git-ignored)
@@ -76,64 +88,37 @@ footprint/
 
 ---
 
-## 4. Pipeline Details: Reverse Comment Search
+## 4. Discovery Engine Architecture (`src/discovery/`)
 
-### 4.1 Discovery Engine (`src/discovery/`)
-Finds candidate public posts and Reels where `@username` may have interacted.
-- **`BaseDiscoveryProvider`**: Standardized provider contract (`name`, `description`, `is_available`, `search`).
-- **`DirectInputProvider`**: Accepts manually supplied URLs or shortcodes (`/p/`, `/reel/`, `/tv/`). Works 100% locally with zero external API credentials.
-- **`SearchEngineDiscoveryProvider`**: Extensible search provider querying Google Programmable Search or Bing Web Search for indexed mentions (`site:instagram.com/p/ "<user>"`).
-- **`MockDiscoveryProvider`**: Deterministic mock provider for tests and offline demonstrations.
-- **`DiscoveryManager`**: Executes providers, handles provider failure isolation, normalizes candidate URLs, and merges discovery provenance for duplicate findings.
-- **`DiscoveryStorage`**: Thread-safe SQLite store (`data/discovery.sqlite3`) for investigations and candidates.
+### 4.1 Provider Portfolio & Governance
 
-Candidate data structure:
-```python
-class CandidatePost(BaseModel):
-    candidate_id: str
-    investigation_id: Optional[str]
-    target_username: str
-    post_url: str  # Canonical: https://www.instagram.com/p/{shortcode}/
-    original_url: str
-    shortcode: str
-    content_type: ContentType  # POST, REEL, TV, UNKNOWN
-    discovery_provider: str
-    discovery_query: Optional[str]
-    discovery_timestamp: str
-    post_owner: Optional[str]
-    discovery_status: DiscoveryStatus  # DISCOVERED, DUPLICATE
-    inspection_status: InspectionStatus  # PENDING, INSPECTED, VERIFIED, UNAVAILABLE, FAILED
-    provenance: List[DiscoveryProvenance]
-    metadata: Dict[str, Any]
-```
+| Provider | Identifier | Backend / Protocol | Credential | Lifecycle Status | Default Execution |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Direct Input** | `direct_input` | Local regex / parser | *None* | Active | Always available |
+| **Brave Search** | `brave` | `GET api.search.brave.com/res/v1/web/search` | `BRAVE_SEARCH_API_KEY` | Active (Recommended) | Runs if key is set |
+| **Serper** | `serper` | `POST google.serper.dev/search` | `SERPER_API_KEY` | Active | Runs if key is set |
+| **Exa** | `exa` | `POST api.exa.ai/search` (`type="keyword"`) | `EXA_API_KEY` | Active (Keyword only) | Runs if key is set |
+| **Google CSE** | `google_custom_search` | `GET www.googleapis.com/customsearch/v1` | `GOOGLE_SEARCH_API_KEY` + `CX` | **Deprecated** (Sunset Jan 1, 2027) | Explicit run only |
+| **Bing Search** | `bing` | *Disabled* | *None* | **Retired** (Aug 11, 2025) | Disabled permanently |
+| **Mock** | `mock` | In-memory generator | *None* | Test fixture | Explicit run in tests |
 
-### 4.2 Discovery REST API Endpoints (`src/api/discovery.py`)
-- `GET /api/discovery/providers`: List registered providers and their availability status.
-- `POST /api/discovery/search`: Start discovery for a target username with selected providers.
-- `GET /api/discovery/investigations`: List recent discovery investigations.
-- `GET /api/discovery/{investigation_id}`: Get metadata for an investigation.
-- `GET /api/discovery/{investigation_id}/candidates`: Get candidates with optional `status` filter.
-- `POST /api/discovery/{investigation_id}/candidates`: Add manual URLs to an investigation.
-- `PATCH /api/discovery/candidates/{candidate_id}`: Update inspection status/metadata.
+### 4.2 Discovery Strategies
 
-### 4.3 Comment Extraction Engine (`src/comment_engine/`) — Phase 3
-Retrieves accessible comments from candidate posts using the active Instagram backend adapter (`InstagrapiClient` or API proxy).
-- Decodes shortcode to numeric media ID locally (zero API cost for `/p/` and `/reel/` URLs).
-- Paginates comments with rate-limit tracking.
-- Distinguishes between `MediaNotFound` (deleted/private post) and transient network timeouts.
-- Avoids redundant re-fetching by checking the SQLite request cache.
+1. **Strategy A (Single Provider)**: The user selects a specific provider (e.g. `brave` or `serper`). Only that provider executes queries and candidate URLs are returned.
+2. **Strategy B (Multi-Provider)**: All operational, configured search providers execute queries. Results are merged into a unified candidate list, deduplicated by shortcode, and all discovering providers are recorded in `provenance`.
+3. **Strategy C (Direct Input)**: Candidate URLs or shortcodes are manually supplied. Operates 100% locally with zero external network or search API requirements.
 
-### 4.4 Username Matching Engine (`src/matching/`) — Phase 4
-Evaluates retrieved comments against the target query.
-- **Critical distinction**: Mentions inside comment text (e.g., *"Hey @target look at this"*) must **never** be conflated with the author of the comment.
-- Normalizes usernames (case-folding, trimming whitespace).
-- Matches on `comment.author.username == target_username`.
-- Assigns match confidence: `VERIFIED` (exact author match) vs `MENTION` (target mentioned in text by another user).
-
-### 4.5 Presentation & Investigation Dashboard — Phase 5
-- Displays real-time progress of discovery, inspection, and verified matches.
-- Surfaces post owner, comment text, comment timestamp, and direct link.
-- Offers structured export to CSV and JSON.
+### 4.3 Provider Quality Metrics (`ProviderMetrics`)
+Every discovery run collects detailed quality and performance metrics per provider:
+- `queries_executed`: Total search API calls made.
+- `raw_results_returned`: Total items received from the API.
+- `valid_instagram_urls`: Results successfully normalized to Instagram post/reel URLs.
+- `unique_candidate_posts`: Distinct shortcodes identified.
+- `duplicate_results`: Redundant occurrences of already-seen shortcodes.
+- `invalid_urls`: Non-Instagram or malformed links returned by the search engine.
+- `errors`: List of error messages captured during execution.
+- `rate_limited`: Flag indicating whether HTTP 429 was encountered.
+- `latency_ms`: Total provider round-trip time in milliseconds.
 
 ---
 
@@ -141,5 +126,5 @@ Evaluates retrieved comments against the target query.
 
 - **Localhost Binding**: FastAPI server binds strictly to `127.0.0.1`.
 - **DNS Rebinding Protection**: Host and Origin headers are verified against localhost.
+- **Zero API Credential Commits**: All keys loaded from environment variables or `config/credentials.ini` (strictly git-ignored).
 - **Export Sanitization**: CSV formula injection prevention (cells beginning with `=`, `+`, `-`, or `@` are safely prefixed).
-- **Zero-Secret Commits**: `.gitignore` strictly protects `.env`, `credentials.ini`, `instagrapi_session.json`, and `data/*.sqlite3`.

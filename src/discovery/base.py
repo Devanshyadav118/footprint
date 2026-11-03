@@ -34,13 +34,23 @@ class BaseDiscoveryProvider(ABC):
         """Human-readable description of how this provider discovers candidates."""
         pass
 
+    @property
+    def is_deprecated(self) -> bool:
+        """True if the provider API is scheduled for discontinuation or closed to new customers."""
+        return False
+
+    @property
+    def is_retired(self) -> bool:
+        """True if the provider API has been discontinued/retired and is no longer operational."""
+        return False
+
     @abstractmethod
     def is_available(self) -> Tuple[bool, str]:
         """Checks if the provider is configured and operational.
 
         Returns:
             Tuple of (is_ready, status_reason).
-            If not ready, status_reason explains why (e.g., missing API key).
+            If not ready, status_reason explains why (e.g., missing API key, retired).
         """
         pass
 

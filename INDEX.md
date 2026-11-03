@@ -9,14 +9,19 @@ footprint/
 │   ├── core/                           # Core data structures, config, exceptions, models
 │   ├── discovery/                      # Candidate post discovery engine & providers
 │   │   ├── base.py                     # BaseDiscoveryProvider interface & exceptions
-│   │   ├── models.py                   # CandidatePost, Investigation, ContentType, Status Enums
+│   │   ├── models.py                   # CandidatePost, Investigation, ProviderMetrics, Enums
 │   │   ├── normalizer.py               # Username & URL normalizers, shortcode extractor
 │   │   ├── manager.py                  # Multi-provider coordinator & deduplication
 │   │   ├── storage.py                  # SQLite persistence (data/discovery.sqlite3)
 │   │   └── providers/                  # Discovery providers package
-│   │       ├── direct_input.py         # DirectInputProvider (manual URLs/shortcodes)
-│   │       ├── search_engine.py        # SearchEngineDiscoveryProvider (Google / Bing)
-│   │       └── mock_provider.py        # MockDiscoveryProvider (offline testing)
+│   │       ├── direct_input.py         # Direct manual URL/shortcode ingestion (No API key needed)
+│   │       ├── brave_search.py         # Official Brave Search API (Recommended modern provider)
+│   │       ├── serper.py               # Serper Google Search API
+│   │       ├── exa_search.py           # Exa keyword retrieval API (No LLM)
+│   │       ├── google_custom_search.py # Legacy Google API (Deprecated, sunsets Jan 2027)
+│   │       ├── retired_bing.py         # Bing API stub (Retired Aug 11, 2025)
+│   │       ├── mock_provider.py        # MockDiscoveryProvider (offline testing)
+│   │       └── search_engine.py        # Backwards-compatible facade
 │   ├── platforms/                      # Platform abstraction and integrations
 │   │   └── instagram/                  # Instagram-specific clients & adapters
 │   ├── comment_engine/                 # Comment extraction, shortcode resolution, pagination
@@ -34,10 +39,10 @@ footprint/
 │   ├── instagrapi_login.py             # One-time interactive terminal login
 │   └── set_session.py                  # Browser sessionid setup helper
 │
-├── tests/                              # Automated test suites (192 tests passing)
+├── tests/                              # Automated test suites (202 tests passing)
 │   ├── unit/                           # Isolated unit tests
 │   │   ├── test_discovery_normalizer.py# Username & URL normalizer unit tests
-│   │   ├── test_discovery_providers.py # Direct input, mock, & search engine provider tests
+│   │   ├── test_discovery_providers.py # Direct input, Brave, Serper, Exa, Google, Bing tests
 │   │   ├── test_discovery_manager.py   # Multi-provider deduplication & provenance tests
 │   │   └── test_discovery_storage.py   # SQLite persistence unit tests
 │   ├── integration/                    # End-to-end and API integration tests
@@ -59,7 +64,8 @@ footprint/
 │   │   ├── 2026-11-03_02_reverse-comment-search-architecture.md
 │   │   ├── 2026-11-03_03_credential-and-session-hygiene.md
 │   │   ├── 2026-11-03_04_low-resource-mint-environment.md
-│   │   └── 2026-11-03_05_discovery-engine-provider-architecture.md
+│   │   ├── 2026-11-03_05_discovery-engine-provider-architecture.md
+│   │   └── 2026-11-03_06_search-provider-expansion-and-retirement.md
 │   ├── roadmap/                        # Roadmap and phase tracking
 │   │   └── ROADMAP.md
 │   ├── setup/                          # Environment setup & installation
@@ -78,6 +84,7 @@ footprint/
 ├── config/                             # Local configurations (credentials git-ignored)
 │   └── credentials.ini.example         # Template for optional API credentials
 │
+├── .env.example                        # Environment variables template
 ├── INDEX.md                            # Repository directory index (this file)
 ├── STATE.md                            # Project execution status & active phase
 ├── README.md                           # Main product overview & entry point

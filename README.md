@@ -3,7 +3,7 @@
 [![GPLv3](https://img.shields.io/badge/license-GPLv3-blue)](LICENSE)
 [![Python3](https://img.shields.io/badge/python-3.10%2B-red)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/initial_platform-Instagram-E4405F)](https://instagram.com)
-[![Status](https://img.shields.io/badge/status-Phase%201%20Foundation-success)](docs/roadmap/ROADMAP.md)
+[![Status](https://img.shields.io/badge/status-Phase%202.1%20Complete-success)](docs/roadmap/ROADMAP.md)
 
 **footprint** is a modular open-source intelligence (OSINT) and social intelligence platform designed to discover, examine, and organize publicly accessible digital interactions.
 
@@ -28,6 +28,19 @@ flowchart LR
 2. **Comment Extraction**: Retrieves accessible comments from candidate posts, resolving shortcodes to media IDs locally without spending API requests where possible.
 3. **Exact Username Matching**: Evaluates retrieved comments against the target handle—strictly distinguishing between comment *authors* and mere text mentions.
 4. **Verified Match Presentation**: Organizes verified findings with direct links, post owner, comment text, timestamp, and discovery source provenance.
+
+---
+
+## Discovery Providers & Zero-LLM Architecture
+
+Footprint's discovery engine is **100% direct-HTTP API driven and requires NO LLM for search operations**. All discovery providers query standard web/search APIs and produce validated candidate URLs:
+
+* **Direct Input (`direct_input`)**: Accepts manually supplied Instagram URLs and shortcodes. Always available locally with zero external API credentials.
+* **Brave Search (`brave`)**: Queries Brave's official Web Search API via direct HTTP (`BRAVE_SEARCH_API_KEY`).
+* **Serper (`serper`)**: Queries Serper Google Search API via direct HTTP (`SERPER_API_KEY`).
+* **Exa (`exa`)**: Queries Exa search API in strict keyword retrieval mode (`type="keyword"`, `EXA_API_KEY`), with zero generative AI.
+* **Google Custom Search (`google_custom_search`)**: Isolated legacy provider (**deprecated**; closed to new customers and scheduled for sunset January 1, 2027).
+* **Microsoft Bing (`bing`)**: **Permanently retired** following Microsoft's API sunset on August 11, 2025.
 
 ---
 

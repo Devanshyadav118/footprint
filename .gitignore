@@ -12,6 +12,7 @@ credentials.ini
 instagrapi_session.json
 .env
 .env.*
+!.env.example
 *.env
 *.pem
 *.key

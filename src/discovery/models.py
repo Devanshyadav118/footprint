@@ -66,6 +66,20 @@ class CandidatePost(BaseModel):
         )
 
 
+class ProviderMetrics(BaseModel):
+    """Quality and performance metrics for a discovery provider execution."""
+    provider_name: str
+    queries_executed: int = 0
+    raw_results_returned: int = 0
+    valid_instagram_urls: int = 0
+    unique_candidate_posts: int = 0
+    duplicate_results: int = 0
+    invalid_urls: int = 0
+    errors: List[str] = Field(default_factory=list)
+    rate_limited: bool = False
+    latency_ms: float = 0.0
+
+
 class Investigation(BaseModel):
     """Represents a reverse comment search investigation."""
     investigation_id: str = Field(default_factory=lambda: uuid.uuid4().hex)
@@ -80,8 +94,10 @@ class DiscoveryResult(BaseModel):
     """Result returned by the Discovery Manager after querying providers."""
     investigation_id: str
     target_username: str
+    strategy: str = "multi_provider"
     total_discovered: int
     unique_candidates: int
     providers_used: List[str]
     candidates: List[CandidatePost]
+    provider_metrics: Dict[str, ProviderMetrics] = Field(default_factory=dict)
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
