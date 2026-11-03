@@ -1,183 +1,116 @@
-# Osintgram 🔎📸
+# footprint 👣
 
-[![version](https://img.shields.io/badge/version-2.0-green)](doc/CHANGELOG.md)
 [![GPLv3](https://img.shields.io/badge/license-GPLv3-blue)](LICENSE)
 [![Python3](https://img.shields.io/badge/python-3.10%2B-red)](https://www.python.org/)
-[![tests](https://github.com/Datalux/Osintgram/actions/workflows/tests.yml/badge.svg)](.github/workflows/tests.yml)
-[![local-first](https://img.shields.io/badge/runs-100%25%20locally-8b5cf6)](#quick-start)
+[![Platform](https://img.shields.io/badge/initial_platform-Instagram-E4405F)](https://instagram.com)
+[![Status](https://img.shields.io/badge/status-Phase%201%20Foundation-success)](docs/roadmap/ROADMAP.md)
 
-**Point it at an Instagram account and find out who's behind it.** Osintgram
-collects, cross-references and lays out everything a public profile gives away
-— followers, captions, hashtags, geotagged locations, posting habits, public
-contact details — in a web interface you run on your own machine.
+**footprint** is a modular open-source intelligence (OSINT) and social intelligence platform designed to discover, examine, and organize publicly accessible digital interactions.
 
-Ask in plain language and a **local AI model** figures out which lookups to
-run. Or don't: pick the commands yourself and skip the model entirely.
-
-<p align="center">
-<img src=".img/web-app.png" width="900" alt="The Osintgram web interface: the request form with a run sheet showing limits and cost, the written answer, and numbered result exhibits with profile details and hashtags">
-</p>
+While beginning with Instagram, the long-term vision is a platform-agnostic framework that helps investigators uncover interaction traces using identifiable search inputs rather than manually sifting through feeds.
 
 ---
 
-## Why you might like it
+## The Core Feature: Reverse Comment Search
 
-**It answers questions, not just commands.** *"How many followers do they have and which
-hashtags do they use most?"* runs three lookups and comes back with a written answer —
-and the raw results underneath, so you can check the work instead of trusting
-the prose.
+Instagram does not offer a public API to query all posts commented on by a specific username. **footprint** addresses this with a modular, 4-stage pipeline:
 
-**Nothing leaves your machine except the lookups themselves.** The AI runs
-locally through [Ollama](https://ollama.com): no OpenAI key, no subscription, no
-prompt of yours sent to anyone. The interface is served from `127.0.0.1`.
+```mermaid
+flowchart LR
+    A["Target Username<br/>(@handle)"] --> B["Discovery Engine<br/>(Candidate Posts)"]
+    B --> C["Comment Extraction<br/>(Instagrapi / API)"]
+    C --> D["Username Matching<br/>(Exact Author Match)"]
+    D --> E["Investigation Dashboard<br/>(Verified Matches & Stats)"]
+    E --> F["Structured Exports<br/>(JSON / CSV / Diff)"]
+```
 
-**It tells you what a search will cost before you run it.** Instagram data
-isn't free, and most tools let you find out the expensive way. This one prices
-your selection up front, shows your remaining credit, caches every request so
-you never pay twice for the same lookup, and lets you cap or stop a run —
-server-side, not just in the browser.
-
-**It shows you what it found, properly.** Post thumbnails in a filterable grid,
-geotagged locations on a map, a weekday × hour heatmap of when someone posts,
-comparison between two accounts. Not a wall of JSON — though the JSON is one
-click away on every card.
-
-**You can hand the result to someone else.** One button turns a finished search
-into a standalone HTML report that opens in any browser, with no server and no
-Osintgram.
+1. **Candidate Discovery**: Harvests candidate public posts and Reels where the target account may have commented (via search-engine indexing dorks, community hashtags, location tags, user mentions, or investigator-supplied post lists).
+2. **Comment Extraction**: Retrieves accessible comments from candidate posts, resolving shortcodes to media IDs locally without spending API requests where possible.
+3. **Exact Username Matching**: Evaluates retrieved comments against the target handle—strictly distinguishing between comment *authors* and mere text mentions.
+4. **Verified Match Presentation**: Organizes verified findings with direct links, post owner, comment text, timestamp, and discovery source provenance.
 
 ---
 
-## Two ways to drive it
+## Verification Integrity & Ethical Scope
 
-<p align="center">
-<img src=".img/web-commands.png" width="860" alt="Base mode: 28 commands in two columns, grouped by colour and collapsible, with a search box and the run sheet">
-</p>
-
-**AI mode** — describe what you want. A local model picks the commands, runs
-them and summarizes. It can only choose from the same list below; it can't
-invent lookups or make up data.
-
-**Base mode** — no model, no Ollama needed. All 29 commands, one line each,
-grouped and searchable. Tick what you want, set the parameters, run them in
-order.
-
-You can also leave the username empty in AI mode and just ask about a hashtag
-or a place — those searches belong to no account.
+- **Public Data Only**: Operates strictly on publicly accessible interactions. Does not bypass private accounts, authentication barriers, or platform safeguards.
+- **Truthful Provenance**: Clearly categorizes every record:
+  - `Discovered Candidate`: Identified as a potential post.
+  - `Inspected Post`: Comments successfully fetched and analyzed.
+  - `Verified Match`: Exact author match confirmed against target handle.
+  - `Unavailable / Failed`: Post private, deleted, rate-limited, or blocked.
+- **No False Claims of Exhaustiveness**: Discovery relies on public heuristics and cannot guarantee 100% platform-wide comment enumeration.
 
 ---
 
-## What you can find out
+## Project Structure & Documentation
 
-| | |
-|---|---|
-| **Profile** | Bio and every link in it, follower/following/post counts, category, public email, phone and business address down to the coordinates, linked Facebook id — plus Instagram's own *About this account*: country of registration, creation date, how many times the username changed |
-| **Network** | Followers and followings, accounts Instagram suggests as related, who tagged them, who they tagged, who comments most — and **mutual connections** between two accounts |
-| **Content** | Hashtags ranked by use, captions, every comment, like and comment statistics, photo/video/carousel breakdown with views and paid partnerships, **posting-times heatmap**, geotagged locations **on a map**, photo alt text |
-| **Contacts** | Public emails and phone numbers among a target's followers or followings |
-| **No target needed** | Posts published with a **hashtag** (top or recent) or from a **place**, and who published them — plus every **comment on one specific post or reel**, given its URL, shortcode or id |
+Footprint follows a modular, structured engineering architecture inspired by rigorous research vault methodologies:
 
-Stories, highlights and profile pictures come back as direct CDN links — and
-any card with media in it offers a one-click zip of the originals.
+- **[INDEX.md](INDEX.md)**: Full repository directory index.
+- **[STATE.md](STATE.md)**: Living project status and milestone tracking.
+- **[docs/architecture/ARCHITECTURE.md](docs/architecture/ARCHITECTURE.md)**: System design and component interactions.
+- **[docs/roadmap/ROADMAP.md](docs/roadmap/ROADMAP.md)**: Phased development roadmap (Phase 0 through Phase 8).
+- **[docs/decisions/](docs/decisions/)**: Architecture Decision Records (ADRs).
+- **[docs/setup/INSTALLATION.md](docs/setup/INSTALLATION.md)**: Setup, virtual environment, and credentials guide.
+- **[docs/security/SECURITY.md](docs/security/SECURITY.md)**: Security boundaries, localhost isolation, and safe handling.
+- **[docs/development/DEVELOPMENT_LOG.md](docs/development/DEVELOPMENT_LOG.md)**: Chronological development log.
+- **[doc/web-ui.md](doc/web-ui.md)**: Baseline Web UI and tool reference guide.
+- **[research/](research/)**: Technical sources, feasibility notes, and investigation manifests.
 
 ---
 
-## Quick start
+## Quick Start
 
+### 1. Prerequisites
+- Linux (tested on Linux Mint / Ubuntu), macOS, or Windows WSL2
+- Python 3.10+ (Python 3.12 recommended)
+- 2 GB RAM minimum (tested on 4 GB RAM systems)
+
+### 2. Installation
 ```bash
+# Clone the repository
+git clone git@github.com:Devanshyadav118/footprint.git
+cd footprint
+
+# Create virtual environment
+python3 -m venv .venv
+source .venv/bin/activate
+
+# Install dependencies
 pip install -r requirements.txt
-uvicorn src.web.app:app --host 127.0.0.1 --port 8000 --reload   # or: make run
-```
-
-Open **<http://127.0.0.1:8000>**.
-
-You need a data backend. The page opens on a panel where you can paste a
-[HikerAPI](https://hikerapi.com) key directly — it's verified before it's
-accepted, and can be saved for next time. (A free
-[instagrapi](https://github.com/subzeroid/instagrapi) login works too, using an
-Instagram account of your own — see the guide for the trade-offs.)
-
-For AI mode, install [Ollama](https://ollama.com/download) and pull a
-tool-calling capable model:
-
-```bash
-ollama pull llama3.1:8b     # ~4.7 GB, the default
-```
-
-Base mode works without it.
-
-Prefer containers?
-
-```bash
-docker compose up --build      # or: make docker
-```
-
-Same address, same behaviour — published on `127.0.0.1` only. Your key, cache
-and saved searches stay on the host in `config/`, `cache/` and `dossier/`,
-never inside the image. AI mode reaches an Ollama running on your host.
-
-> $${\color{red}Warning:}$$ This runs on `127.0.0.1` with **no authentication**. It's built to run on your own machine — don't expose it beyond localhost without putting an auth layer in front of it first.
-
-### 📖 [Read the full guide → `doc/web-ui.md`](doc/web-ui.md)
-
-Setup for both backends, every command with its parameters and cost, how to
-keep spending down, exporting and sharing results, all configuration options,
-and troubleshooting.
-
----
-
-## Before you use it
-
-**FOR EDUCATIONAL PURPOSE ONLY.** The contributors do not assume any
-responsibility for the use of this tool.
-
-- **Don't use your own or primary Instagram account** with it.
-- **Never commit `config/credentials.ini`** — API keys and Instagram
-  credentials live there. It's git-ignored; keep it that way. If a key has ever
-  been pushed, rotate it: deleting the file doesn't remove it from history.
-- Results contain other people's personal data. Handle them in line with
-  data-protection law (GDPR and equivalents) and Instagram's Terms of Use.
-- You cannot see private profiles. Nothing can. Tools claiming otherwise are
-  scams.
-
----
-
-## Development
-
-```bash
 pip install -r requirements-dev.txt
-python -m pytest
 ```
 
-The test suite runs entirely against synthetic fixtures — no API key, no quota,
-no network. It also checks that the documentation hasn't drifted away from the
-code.
+### 3. Session Setup
+To query Instagram data using your existing account session without recurring 2FA prompts:
+```bash
+python scripts/instagrapi_login.py
+```
+*Note: Credentials and session files are stored locally in `config/` and are strictly ignored by Git.*
 
-Feature requests and pull requests are welcome — open an issue. Found a
-security problem? Please report it privately instead: see [SECURITY.md](SECURITY.md).
+### 4. Run the Web Service
+```bash
+uvicorn src.web.app:app --host 127.0.0.1 --port 8000 --reload
+```
+Navigate to `http://127.0.0.1:8000` in your web browser.
+
+### 5. Run Tests
+```bash
+pytest
+```
 
 ---
 
-## Credits
+## Lineage and Licence Attribution
 
-Osintgram is written by **Giuseppe Criscione**
-([Datalux](https://github.com/Datalux)). Version 2.0 rebuilds it around a web
-interface and a reusable service layer, and adds the AI mode, the cost controls
-and the newer analyses — see the [changelog](doc/CHANGELOG.md).
+**footprint** originated as a fork of [Datalux/Osintgram](https://github.com/Datalux/Osintgram) (Copyright © 2021 Giuseppe Criscione and Osintgram contributors).
 
-It owes a great deal to everyone who has contributed since the first release:
+We intend to transform footprint into an independently maintained OSINT and social intelligence platform with a primary focus on interaction discovery and reverse comment search.
 
-<a href="https://github.com/Datalux/Osintgram/graphs/contributors">
-  <img src="https://contributors-img.web.app/image?repo=Datalux/Osintgram" alt="Osintgram contributors">
-</a>
-
-Instagram data comes from [HikerAPI](https://hikerapi.com) or
-[instagrapi](https://github.com/subzeroid/instagrapi). Geocoding by
-[Nominatim](https://nominatim.org) / [OpenStreetMap](https://www.openstreetmap.org/copyright).
-Maps by [Leaflet](https://leafletjs.com). Local models via
-[Ollama](https://ollama.com).
-
-Released under the [GPL-3.0](LICENSE) licence.
-
-Instagram is a trademark of Meta Platforms, Inc. This project is not affiliated
-with, endorsed by, or approved by Meta.
+In full compliance with the **GNU General Public License v3.0 (GPL-3.0)**:
+- Footprint is licensed under the **GNU GPLv3**.
+- Complete upstream Git history and original copyright notices are preserved.
+- Upstream relationship is maintained via Git remotes (`upstream`).
+- Modifications and independent modules are documented under `docs/decisions/` and `docs/development/`.
+- See [LICENSE](LICENSE) for the full license text.

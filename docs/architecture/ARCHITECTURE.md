@@ -1,0 +1,119 @@
+# Footprint — Technical Architecture
+
+## 1. System Vision & Overview
+
+**footprint** is a modular open-source intelligence (OSINT) and social intelligence platform for discovering, examining, and organising publicly accessible social media interactions.
+
+While starting with Instagram, the long-term architecture is platform-agnostic, built around verifiable interaction traces rather than manual browsing.
+
+The core problem in social OSINT is discovering publicly visible interactions where platform APIs do not provide inverted search indexes. Specifically, **Instagram provides no public API to search for all posts commented on by a specific account**. 
+
+Footprint addresses this with a structured, multi-stage pipeline: **Reverse Comment Search**.
+
+```mermaid
+flowchart LR
+    A["Target Username<br/>(@handle)"] --> B["Discovery Engine<br/>(Candidate Posts)"]
+    B --> C["Comment Extraction<br/>(Instagrapi / API)"]
+    C --> D["Username Matching<br/>(Exact Author Match)"]
+    D --> E["Investigation Dashboard<br/>(Verified Matches & Stats)"]
+    E --> F["Structured Exports<br/>(JSON / CSV / Diff)"]
+```
+
+---
+
+## 2. Core Architectural Principles
+
+1. **Separation of Concerns**: Discovery, Comment Extraction, Author Matching, Storage, and Presentation are decoupled into distinct layers.
+2. **Honesty and Verification Provenance**:
+   - Every piece of data tracks its discovery source and verification status.
+   - The platform **never claims exhaustive coverage** when relying on heuristic discovery sources.
+   - Clear classification across all stages:
+     - `Discovered Candidate`: Found via search engine, hashtag, or user input.
+     - `Inspected Post`: Successfully retrieved comments from post.
+     - `Verified Match`: Exact author match confirmed against target username.
+     - `Unavailable / Failed`: Post deleted, private, rate-limited, or blocked.
+3. **Respect for Platform Boundaries**:
+   - Only operates on publicly accessible data.
+   - Does not bypass private account restrictions, 2FA, or platform safeguards.
+   - Employs polite request pacing, jitter, and caching to avoid account blocks.
+4. **Resource-Conscious Design**:
+   - Optimized for resource-constrained environments (e.g., Linux Mint on 4 GB RAM).
+   - Avoids monolithic local AI models or heavyweight background workers when lightweight deterministic heuristics suffice.
+5. **Session & Credential Safety**:
+   - Credentials and session dumps are never committed to version control.
+   - Session reuse avoids repeated interactive logins.
+
+---
+
+## 3. High-Level Modular Structure
+
+```
+footprint/
+├── src/
+│   ├── core/               # Shared models, exceptions, configuration, and logging
+│   ├── discovery/          # Candidate post discovery providers (Search dorks, hashtags, input URLs)
+│   ├── platforms/          # Platform adapters
+│   │   └── instagram/      # Instagram-specific implementations (Instagrapi, HikerAPI)
+│   ├── comment_engine/     # Resilient comment extraction and pagination
+│   ├── matching/           # Exact username matching, normalization, and confidence scoring
+│   ├── storage/            # SQLite request cache, history, and dossier management
+│   ├── api/                # FastAPI backend endpoints and schemas
+│   └── web/                # Web application serving and legacy service bridge
+├── frontend/               # Investigation dashboard static assets (HTML/CSS/JS)
+├── scripts/                # Standalone utilities (session login, inspection helpers)
+├── tests/                  # Test suites (unit, integration, fixtures)
+├── research/               # Technical notes, sources, and feasibility studies
+├── docs/                   # Architecture, ADRs, roadmap, setup, security, development
+└── data/                   # Staging, processed, and exports (git-ignored)
+```
+
+---
+
+## 4. Pipeline Details: Reverse Comment Search
+
+### 4.1 Discovery Engine (`src/discovery/`)
+Finds candidate public posts and Reels where `@username` may have interacted.
+Providers:
+- **Search Engine Indexing**: Public dorks targeting indexed comments (Google, Bing, DuckDuckGo).
+- **Direct Input**: Investigator-provided lists of suspect post/reel URLs or shortcodes.
+- **Hashtag & Location Proximity**: Public posts tagged with relevant community hashtags where the target is active.
+- **User Mention & Tag Proximity**: Posts where the target was tagged or mentioned.
+
+Every candidate post is represented as:
+```python
+class CandidatePost:
+    url: str
+    shortcode: str
+    media_id: str
+    discovery_source: str  # e.g., 'search_engine:google', 'direct_input', 'hashtag:#osint'
+    discovered_at: datetime
+    post_owner: Optional[str]
+```
+
+### 4.2 Comment Extraction Engine (`src/comment_engine/`)
+Retrieves accessible comments from candidate posts using the active Instagram backend adapter (`InstagrapiClient` or API proxy).
+- Decodes shortcode to numeric media ID locally (zero API cost for `/p/` and `/reel/` URLs).
+- Paginates comments with rate-limit tracking.
+- Distinguishes between `MediaNotFound` (deleted/private post) and transient network timeouts.
+- Avoids redundant re-fetching by checking the SQLite request cache.
+
+### 4.3 Username Matching Engine (`src/matching/`)
+Evaluates retrieved comments against the target query.
+- **Critical distinction**: Mentions inside comment text (e.g., *"Hey @target look at this"*) must **never** be conflated with the author of the comment.
+- Normalizes usernames (case-folding, trimming whitespace).
+- Matches on `comment.author.username == target_username`.
+- Assigns match confidence: `VERIFIED` (exact author match) vs `MENTION` (target mentioned in text by another user).
+
+### 4.4 Presentation & Investigation Dashboard
+- Displays real-time progress of discovery, inspection, and verified matches.
+- Surfaces post owner, comment text, comment timestamp, and direct link.
+- Offers structured export to CSV and JSON.
+
+---
+
+## 5. Security & Isolation
+
+- **Localhost Binding**: FastAPI server binds strictly to `127.0.0.1`.
+- **DNS Rebinding Protection**: Host and Origin headers are verified against localhost.
+- **Export Sanitization**: CSV formula injection prevention (cells beginning with `=`, `+`, `-`, or `@` are safely prefixed).
+- **Zero-Secret Commits**: `.gitignore` strictly protects `.env`, `credentials.ini`, and `instagrapi_session.json`.

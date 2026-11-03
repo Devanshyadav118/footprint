@@ -38,7 +38,7 @@ def main():
 
     print(f"\nAccesso a Instagram come @{username}...")
     try:
-        cl.login(username, password)
+        cl.login_legacy(username, password)
     except Exception as e:
         print(f"\nLogin fallito: {e}")
         if "out of date" in str(e).lower() or "upgrade" in str(e).lower():

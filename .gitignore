@@ -1,34 +1,68 @@
-# ---- Your data and credentials -------------------------------------------
-# Everything under config/ is yours: the HikerAPI key, the instagrapi session,
-# your search history. Only the template is tracked, so a new clone can never
-# commit a real key by accident.
+# ==============================================================================
+# Footprint - .gitignore
+# ==============================================================================
+
+# ---- Credentials, Secrets, and Authentication Sessions -----------------------
+# NEVER commit credentials, active sessions, passwords, or personal API keys.
 config/*
 !config/credentials.ini.example
 credentials.ini
+*.session
+*session*.json
+instagrapi_session.json
+.env
+.env.*
+*.env
+*.pem
+*.key
+*.p12
 
-# Collected Instagram data - third parties' personal data, never in git.
+# ---- Investigation Data, Caches, and Exports --------------------------------
+# Collected personal data and investigation targets must never be in git.
 cache/
 dossier/
+downloads/
+output/
+*.sqlite
+*.sqlite3
+*.db
+*.log
 
-# ---- Python ---------------------------------------------------------------
+# Data pipeline staging and exports - retain folder structure via .gitkeep
+data/staging/*
+!data/staging/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+data/exports/*
+!data/exports/.gitkeep
+
+# ---- Python Artifacts --------------------------------------------------------
 __pycache__/
 *.py[cod]
+*$py.class
 *.egg-info/
 build/
 dist/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+.coverage
+htmlcov/
 
-# Virtual environments
+# ---- Virtual Environments ----------------------------------------------------
 venv/
 .venv/
 env/
+ENV/
 
-# ---- Editors and tooling --------------------------------------------------
+# ---- Editors, IDEs, and OS Metadata ------------------------------------------
 .DS_Store
+Thumbs.db
 .idea/
 .vscode/
 .claude/
 .graphify/
 .graphifyignore
+*.swp
+*.swo
+*~
