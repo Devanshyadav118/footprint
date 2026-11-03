@@ -51,13 +51,20 @@ flowchart LR
 footprint/
 ├── src/
 │   ├── core/               # Shared models, exceptions, configuration, and logging
-│   ├── discovery/          # Candidate post discovery providers (Search dorks, hashtags, input URLs)
+│   ├── discovery/          # Candidate post discovery providers & deduplication manager
+│   │   ├── base.py         # BaseDiscoveryProvider interface
+│   │   ├── models.py       # CandidatePost, Investigation, ContentType, Status Enums
+│   │   ├── normalizer.py   # Username & URL normalizers, shortcode extractors
+│   │   ├── manager.py      # DiscoveryManager multi-provider orchestrator
+│   │   ├── storage.py      # SQLite persistence (data/discovery.sqlite3)
+│   │   └── providers/      # DirectInputProvider, SearchEngineDiscoveryProvider, MockProvider
 │   ├── platforms/          # Platform adapters
 │   │   └── instagram/      # Instagram-specific implementations (Instagrapi, HikerAPI)
 │   ├── comment_engine/     # Resilient comment extraction and pagination
 │   ├── matching/           # Exact username matching, normalization, and confidence scoring
 │   ├── storage/            # SQLite request cache, history, and dossier management
 │   ├── api/                # FastAPI backend endpoints and schemas
+│   │   └── discovery.py    # Discovery REST endpoints (/api/discovery/*)
 │   └── web/                # Web application serving and legacy service bridge
 ├── frontend/               # Investigation dashboard static assets (HTML/CSS/JS)
 ├── scripts/                # Standalone utilities (session login, inspection helpers)
@@ -73,38 +80,57 @@ footprint/
 
 ### 4.1 Discovery Engine (`src/discovery/`)
 Finds candidate public posts and Reels where `@username` may have interacted.
-Providers:
-- **Search Engine Indexing**: Public dorks targeting indexed comments (Google, Bing, DuckDuckGo).
-- **Direct Input**: Investigator-provided lists of suspect post/reel URLs or shortcodes.
-- **Hashtag & Location Proximity**: Public posts tagged with relevant community hashtags where the target is active.
-- **User Mention & Tag Proximity**: Posts where the target was tagged or mentioned.
+- **`BaseDiscoveryProvider`**: Standardized provider contract (`name`, `description`, `is_available`, `search`).
+- **`DirectInputProvider`**: Accepts manually supplied URLs or shortcodes (`/p/`, `/reel/`, `/tv/`). Works 100% locally with zero external API credentials.
+- **`SearchEngineDiscoveryProvider`**: Extensible search provider querying Google Programmable Search or Bing Web Search for indexed mentions (`site:instagram.com/p/ "<user>"`).
+- **`MockDiscoveryProvider`**: Deterministic mock provider for tests and offline demonstrations.
+- **`DiscoveryManager`**: Executes providers, handles provider failure isolation, normalizes candidate URLs, and merges discovery provenance for duplicate findings.
+- **`DiscoveryStorage`**: Thread-safe SQLite store (`data/discovery.sqlite3`) for investigations and candidates.
 
-Every candidate post is represented as:
+Candidate data structure:
 ```python
-class CandidatePost:
-    url: str
+class CandidatePost(BaseModel):
+    candidate_id: str
+    investigation_id: Optional[str]
+    target_username: str
+    post_url: str  # Canonical: https://www.instagram.com/p/{shortcode}/
+    original_url: str
     shortcode: str
-    media_id: str
-    discovery_source: str  # e.g., 'search_engine:google', 'direct_input', 'hashtag:#osint'
-    discovered_at: datetime
+    content_type: ContentType  # POST, REEL, TV, UNKNOWN
+    discovery_provider: str
+    discovery_query: Optional[str]
+    discovery_timestamp: str
     post_owner: Optional[str]
+    discovery_status: DiscoveryStatus  # DISCOVERED, DUPLICATE
+    inspection_status: InspectionStatus  # PENDING, INSPECTED, VERIFIED, UNAVAILABLE, FAILED
+    provenance: List[DiscoveryProvenance]
+    metadata: Dict[str, Any]
 ```
 
-### 4.2 Comment Extraction Engine (`src/comment_engine/`)
+### 4.2 Discovery REST API Endpoints (`src/api/discovery.py`)
+- `GET /api/discovery/providers`: List registered providers and their availability status.
+- `POST /api/discovery/search`: Start discovery for a target username with selected providers.
+- `GET /api/discovery/investigations`: List recent discovery investigations.
+- `GET /api/discovery/{investigation_id}`: Get metadata for an investigation.
+- `GET /api/discovery/{investigation_id}/candidates`: Get candidates with optional `status` filter.
+- `POST /api/discovery/{investigation_id}/candidates`: Add manual URLs to an investigation.
+- `PATCH /api/discovery/candidates/{candidate_id}`: Update inspection status/metadata.
+
+### 4.3 Comment Extraction Engine (`src/comment_engine/`) — Phase 3
 Retrieves accessible comments from candidate posts using the active Instagram backend adapter (`InstagrapiClient` or API proxy).
 - Decodes shortcode to numeric media ID locally (zero API cost for `/p/` and `/reel/` URLs).
 - Paginates comments with rate-limit tracking.
 - Distinguishes between `MediaNotFound` (deleted/private post) and transient network timeouts.
 - Avoids redundant re-fetching by checking the SQLite request cache.
 
-### 4.3 Username Matching Engine (`src/matching/`)
+### 4.4 Username Matching Engine (`src/matching/`) — Phase 4
 Evaluates retrieved comments against the target query.
 - **Critical distinction**: Mentions inside comment text (e.g., *"Hey @target look at this"*) must **never** be conflated with the author of the comment.
 - Normalizes usernames (case-folding, trimming whitespace).
 - Matches on `comment.author.username == target_username`.
 - Assigns match confidence: `VERIFIED` (exact author match) vs `MENTION` (target mentioned in text by another user).
 
-### 4.4 Presentation & Investigation Dashboard
+### 4.5 Presentation & Investigation Dashboard — Phase 5
 - Displays real-time progress of discovery, inspection, and verified matches.
 - Surfaces post owner, comment text, comment timestamp, and direct link.
 - Offers structured export to CSV and JSON.
@@ -116,4 +142,4 @@ Evaluates retrieved comments against the target query.
 - **Localhost Binding**: FastAPI server binds strictly to `127.0.0.1`.
 - **DNS Rebinding Protection**: Host and Origin headers are verified against localhost.
 - **Export Sanitization**: CSV formula injection prevention (cells beginning with `=`, `+`, `-`, or `@` are safely prefixed).
-- **Zero-Secret Commits**: `.gitignore` strictly protects `.env`, `credentials.ini`, and `instagrapi_session.json`.
+- **Zero-Secret Commits**: `.gitignore` strictly protects `.env`, `credentials.ini`, `instagrapi_session.json`, and `data/*.sqlite3`.

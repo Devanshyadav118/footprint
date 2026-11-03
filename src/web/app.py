@@ -1267,5 +1267,10 @@ async def _response_headers(request, call_next):
     return response
 
 
+# Discovery Engine endpoints
+from src.api.discovery import router as discovery_router
+app.include_router(discovery_router)
+
+
 # Registered last so it doesn't shadow /api/query.
 app.mount("/", StaticFiles(directory=str(STATIC_DIR), html=True), name="static")

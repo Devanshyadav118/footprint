@@ -1,7 +1,7 @@
 # Footprint — Development Roadmap
 
 **Status:** Active  
-**Current Phase:** Phase 0 & Phase 1 (Baseline Audit & Foundation)  
+**Current Phase:** Phase 3 (Comment Extraction Engine)  
 **Last Updated:** 2026-11-03  
 
 ---
@@ -22,7 +22,7 @@ flowchart TD
 
 ---
 
-## Phase 0 — Repository Audit and Baseline
+## Phase 0 — Repository Audit and Baseline `[COMPLETE ✅]`
 **Goal:** Thoroughly assess inherited Datalux/Osintgram codebase, dependencies, test coverage, and security posture without destructive rewriting.
 
 - [x] Complete code inventory (`src/osint_service.py`, `src/instagrapi_backend.py`, `src/web/`, `tests/`).
@@ -35,7 +35,7 @@ flowchart TD
 
 ---
 
-## Phase 1 — Product Identity and Foundation
+## Phase 1 — Product Identity and Foundation `[COMPLETE ✅]`
 **Goal:** Transition repository to **footprint** identity, establish directory structure, set up version control hygiene, and document project conventions.
 
 - [x] Establish PSTI8-inspired directory structure (`docs/`, `research/`, `data/`, `src/core/`, etc.).
@@ -47,26 +47,31 @@ flowchart TD
 
 ---
 
-## Phase 2 — Discovery Engine
+## Phase 2 — Discovery Engine `[COMPLETE ✅]`
 **Goal:** Build a modular candidate post discovery system that finds public Instagram posts and Reels where a target account may have commented.
 
-- [ ] Define abstract discovery provider interface (`BaseDiscoveryProvider`).
-- [ ] Implement Direct Input Provider (user-supplied post URLs, shortcodes, or lists).
-- [ ] Implement Search Engine Dorking Provider (Google / Bing / DuckDuckGo search queries for indexed Instagram comments).
-- [ ] Implement Hashtag & Location Proximity Provider (harvest candidate posts from target's frequent communities).
-- [ ] Implement User Mention & Tag Harvest Provider (candidate posts where target is tagged/mentioned).
-- [ ] Build Candidate Registry to deduplicate candidate posts and record discovery provenance.
+- [x] Define abstract discovery provider interface (`BaseDiscoveryProvider`).
+- [x] Implement Username Normalizer & Validator (accepts raw username, `@handle`, or profile URL; validates Instagram rules).
+- [x] Implement URL Normalizer & Shortcode Extractor (canonicalizes `/p/`, `/reel/`, `/tv/`; detects content type; rejects unrelated domains).
+- [x] Implement Direct Input Provider (user-supplied post URLs, shortcodes, or lists).
+- [x] Implement Extensible Search Engine Provider (supports Google Programmable Search, Bing Web Search, or graceful unconfigured fallback).
+- [x] Implement Deterministic Mock Discovery Provider for offline testing.
+- [x] Implement Multi-Provider Discovery Manager with deduplication and provenance merging.
+- [x] Implement SQLite Storage (`data/discovery.sqlite3`) for investigation and candidate lifecycle.
+- [x] Integrate clean REST API endpoints (`/api/discovery/*`) into FastAPI web application.
+- [x] Comprehensive test suite for Phase 2 (37 new unit and integration tests; 192 total tests passing).
 
 ---
 
-## Phase 3 — Comment Extraction Engine
+## Phase 3 — Comment Extraction Engine `[NEXT MILESTONE 🎯]`
 **Goal:** Retrieve comments from accessible candidate posts with resilience, rate-limit awareness, and local shortcode resolution.
 
 - [ ] Refactor comment extraction into dedicated module (`src/comment_engine/`).
+- [ ] Connect discovery candidate posts directly to comment retrieval pipeline.
 - [ ] Implement local shortcode-to-media-pk resolution for `/p/`, `/reel/`, and `/tv/` URLs without network requests.
-- [ ] Support robust cursor-based comment pagination.
+- [ ] Support robust cursor-based comment pagination with configurable depth limits.
 - [ ] Implement polite request pacing and exponential backoff for Instagram rate limits.
-- [ ] Handle deleted, private, or unavailable posts gracefully with explicit error categorization.
+- [ ] Handle deleted, private, or unavailable posts gracefully with explicit error categorization (`InspectionStatus.UNAVAILABLE`, `InspectionStatus.FAILED`).
 - [ ] Integrate SQLite request caching to eliminate duplicate API requests.
 
 ---

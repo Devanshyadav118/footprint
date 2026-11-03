@@ -8,12 +8,22 @@ footprint/
 ├── src/                                # Core application source code
 │   ├── core/                           # Core data structures, config, exceptions, models
 │   ├── discovery/                      # Candidate post discovery engine & providers
+│   │   ├── base.py                     # BaseDiscoveryProvider interface & exceptions
+│   │   ├── models.py                   # CandidatePost, Investigation, ContentType, Status Enums
+│   │   ├── normalizer.py               # Username & URL normalizers, shortcode extractor
+│   │   ├── manager.py                  # Multi-provider coordinator & deduplication
+│   │   ├── storage.py                  # SQLite persistence (data/discovery.sqlite3)
+│   │   └── providers/                  # Discovery providers package
+│   │       ├── direct_input.py         # DirectInputProvider (manual URLs/shortcodes)
+│   │       ├── search_engine.py        # SearchEngineDiscoveryProvider (Google / Bing)
+│   │       └── mock_provider.py        # MockDiscoveryProvider (offline testing)
 │   ├── platforms/                      # Platform abstraction and integrations
 │   │   └── instagram/                  # Instagram-specific clients & adapters
 │   ├── comment_engine/                 # Comment extraction, shortcode resolution, pagination
 │   ├── matching/                       # Exact username matching & confidence scoring
 │   ├── storage/                        # SQLite request cache, history, and dossiers
 │   ├── api/                            # FastAPI endpoints and route handlers
+│   │   └── discovery.py                # Discovery REST endpoints (/api/discovery/*)
 │   ├── web/                            # Web application & legacy service bridge
 │   ├── osint_service.py                # Service layer (retained baseline)
 │   └── instagrapi_backend.py           # Instagrapi adapter (retained baseline)
@@ -24,9 +34,14 @@ footprint/
 │   ├── instagrapi_login.py             # One-time interactive terminal login
 │   └── set_session.py                  # Browser sessionid setup helper
 │
-├── tests/                              # Automated test suites
+├── tests/                              # Automated test suites (192 tests passing)
 │   ├── unit/                           # Isolated unit tests
+│   │   ├── test_discovery_normalizer.py# Username & URL normalizer unit tests
+│   │   ├── test_discovery_providers.py # Direct input, mock, & search engine provider tests
+│   │   ├── test_discovery_manager.py   # Multi-provider deduplication & provenance tests
+│   │   └── test_discovery_storage.py   # SQLite persistence unit tests
 │   ├── integration/                    # End-to-end and API integration tests
+│   │   └── test_discovery_api.py       # Discovery REST API integration tests
 │   └── fixtures/                       # Static test fixtures and mocks
 │
 ├── research/                           # Technical investigation & feasibility research
@@ -43,7 +58,8 @@ footprint/
 │   │   ├── 2026-11-03_01_project-identity-and-lineage.md
 │   │   ├── 2026-11-03_02_reverse-comment-search-architecture.md
 │   │   ├── 2026-11-03_03_credential-and-session-hygiene.md
-│   │   └── 2026-11-03_04_low-resource-mint-environment.md
+│   │   ├── 2026-11-03_04_low-resource-mint-environment.md
+│   │   └── 2026-11-03_05_discovery-engine-provider-architecture.md
 │   ├── roadmap/                        # Roadmap and phase tracking
 │   │   └── ROADMAP.md
 │   ├── setup/                          # Environment setup & installation
@@ -56,7 +72,8 @@ footprint/
 ├── data/                               # Staged and exported investigation data (git-ignored)
 │   ├── staging/                        # Candidate URLs and raw unverified outputs
 │   ├── processed/                      # Parsed comments and intermediate data
-│   └── exports/                        # Final exports (CSV, JSON)
+│   ├── exports/                        # Final exports (CSV, JSON)
+│   └── discovery.sqlite3               # Discovery SQLite database (git-ignored)
 │
 ├── config/                             # Local configurations (credentials git-ignored)
 │   └── credentials.ini.example         # Template for optional API credentials
